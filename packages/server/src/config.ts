@@ -19,6 +19,7 @@ const configSchema = z.object({
   whisperModelName: z.string().default("base.en"),
   maxConcurrentJobs: z.coerce.number().default(2),
   audioTmpDir: z.string().default("/tmp/glasses-audio"),
+  claudeModel: z.string().optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -35,5 +36,6 @@ export function loadConfig(): Config {
     whisperModelName: process.env.WHISPER_MODEL,
     maxConcurrentJobs: process.env.MAX_CONCURRENT_JOBS,
     audioTmpDir: process.env.AUDIO_TMP_DIR,
+    claudeModel: process.env.CLAUDE_MODEL,
   });
 }

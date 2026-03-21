@@ -18,9 +18,10 @@ export function createWorker(
   connection: Redis,
   repo: Repository,
   transcriber: Transcriber,
-  maxConcurrency: number
+  maxConcurrency: number,
+  claudeModel?: string
 ): Worker {
-  const sessionManager = new SessionManager();
+  const sessionManager = new SessionManager(claudeModel);
 
   const worker = new Worker<JobData>(
     QUEUE_NAME,

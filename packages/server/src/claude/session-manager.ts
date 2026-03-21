@@ -39,6 +39,12 @@ export interface QueryResult {
 }
 
 export class SessionManager {
+  private model?: string;
+
+  constructor(model?: string) {
+    this.model = model;
+  }
+
   async executeQuery(options: QueryOptions): Promise<QueryResult> {
     const { prompt, conversationId, sessionId, cwd, onMessage } = options;
 
@@ -58,6 +64,7 @@ export class SessionManager {
         maxTurns: 30,
         appendSystemPrompt: SYSTEM_PROMPT,
         ...(sessionId ? { resume: sessionId } : {}),
+        ...(this.model ? { model: this.model } : {}),
       },
       cwd,
       abortController,

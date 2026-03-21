@@ -63,15 +63,22 @@ program
   .command("start")
   .description("Start the EvenCode server")
   .option("-w, --workspace <path>", "Override working directory")
-  .action(async (opts: { workspace?: string }) => {
+  .option("-m, --model <model>", "Claude model to use (e.g. claude-sonnet-4-6, claude-opus-4-6, claude-haiku-4-5-20251001)")
+  .action(async (opts: { workspace?: string; model?: string }) => {
     // Set workspace override before loading config
     if (opts.workspace) {
       process.env.REPO_PATH = opts.workspace;
+    }
+    if (opts.model) {
+      process.env.CLAUDE_MODEL = opts.model;
     }
 
     const config = loadConfig();
     console.log(`Starting EvenCode on port ${config.port}`);
     console.log(`Workspace: ${config.repoPath}`);
+    if (config.claudeModel) {
+      console.log(`Claude model: ${config.claudeModel}`);
+    }
 
     // Verify workspace is a git repo
     const { existsSync } = await import("node:fs");
@@ -97,7 +104,8 @@ program
       redis,
       repo,
       transcriber,
-      config.maxConcurrentJobs
+      config.maxConcurrentJobs,
+      config.claudeModel
     );
 
     // Git worktree manager
