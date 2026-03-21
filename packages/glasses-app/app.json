@@ -1,0 +1,7 @@
+{
+  "package_id": "com.evencode.glasses",
+  "name": "EvenCode",
+  "version": "0.1.0",
+  "description": "Claude Code on Even Realities G2 glasses",
+  "network": ["*"]
+}

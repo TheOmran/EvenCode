@@ -1,0 +1,12 @@
+{
+  "name": "glasses-orchestrator",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev:server": "pnpm --filter @evencode/server dev",
+    "dev:app": "pnpm --filter @evencode/glasses-app dev"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

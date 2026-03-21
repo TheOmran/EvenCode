@@ -1,0 +1,41 @@
+{
+  "name": "@evencode/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "glasses": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts start --no-tunnel",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-code": "^1.0.0",
+    "@evencode/shared": "workspace:*",
+    "better-sqlite3": "^11.7.0",
+    "bullmq": "^5.34.0",
+    "commander": "^13.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.3.1",
+    "express": "^5.1.0",
+    "ioredis": "5.9.3",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "simple-git": "^3.27.0",
+    "uuid": "^11.1.0",
+    "whisper-node": "^0.2.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.12.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/uuid": "^10.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
