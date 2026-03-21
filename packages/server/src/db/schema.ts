@@ -29,7 +29,7 @@ export function initDatabase(dbPath: string): Database.Database {
       conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
       role TEXT NOT NULL CHECK(role IN ('user', 'assistant', 'system')),
       content TEXT NOT NULL,
-      message_type TEXT NOT NULL DEFAULT 'text' CHECK(message_type IN ('text', 'error', 'status')),
+      message_type TEXT NOT NULL DEFAULT 'text' CHECK(message_type IN ('text', 'error', 'status', 'question')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 

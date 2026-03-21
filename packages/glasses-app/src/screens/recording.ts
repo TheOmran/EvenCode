@@ -35,7 +35,7 @@ function buildInlineText(
       break;
     case "transcribing":
       lines.push("You:");
-      lines.push(`Understanding${dots}`);
+      lines.push(`Processing${dots}`);
       break;
     case "waiting":
       lines.push("Claude:");
@@ -57,7 +57,7 @@ function getHint(status: InlineStatus): string {
       return HINT_SEND;
     case "transcribing":
     case "waiting":
-      return HINT_SEND;
+      return "";
     default:
       return HINT_SESSION;
   }

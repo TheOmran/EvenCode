@@ -12,11 +12,12 @@ import {
   transitionToConversation,
   transitionToRecording,
   transitionToConfirmDelete,
+  transitionToQuestion,
 } from "./screens/state-machine.js";
 import { showHomeScreen, buildHomeItems } from "./screens/home.js";
 import { showConversationScreen, scrollPage, refreshMessages, getFormattedChat, resetConversationState } from "./screens/conversation.js";
 import { startInlineAnimation, stopInlineAnimation } from "./screens/recording.js";
-import { homeRebuild, questionRebuild, HINT_START } from "./display/layouts.js";
+import { homeRebuild, questionRebuild, HINT_START, HINT_BACK } from "./display/layouts.js";
 import type { Conversation } from "@evencode/shared";
 import { log } from "./debug.js";
 
@@ -61,6 +62,21 @@ export class App {
       log(`Event: ${normalized.kind} src=${normalized.source} idx=${normalized.index} screen=${this.state.screen}`);
       this.handleEvent(normalized).catch(
         (err) => log(`handleEvent error: ${err}`)
+      );
+    });
+
+    this.polling.setOnQuestion((payload) => {
+      const options = [...payload.question.options, "Reply with voice"];
+      this.confirmChoice = 0;
+      this.state = transitionToQuestion(
+        this.state,
+        payload.question.prompt,
+        options,
+        payload.messageId
+      );
+      this.polling.stop();
+      this.renderer.rebuild(
+        questionRebuild(payload.question.prompt, options, 0)
       );
     });
 
@@ -110,7 +126,7 @@ export class App {
         this.confirmChoice = 0;
         this.state = transitionToConfirmDelete(this.state, conv.id, conv.title);
         await this.renderer.rebuild(
-          questionRebuild(`Close "${conv.title}"?`, ["Yes", "No"], 0)
+          questionRebuild(`Close "${conv.title}"?`, ["Yes", "No"], 0, HINT_BACK)
         );
       }
     } else if (isScrollUp && this.menuIndex > 0) {
@@ -232,7 +248,7 @@ export class App {
       this.confirmChoice = this.confirmChoice === 0 ? 1 : 0;
       const title = this.state.deleteConversationTitle ?? "";
       await this.renderer.rebuild(
-        questionRebuild(`Close "${title}"?`, ["Yes", "No"], this.confirmChoice)
+        questionRebuild(`Close "${title}"?`, ["Yes", "No"], this.confirmChoice, HINT_BACK)
       );
     } else if (isTap) {
       if (this.confirmChoice === 0 && this.state.deleteConversationId) {
@@ -248,6 +264,9 @@ export class App {
     isTap: boolean, isDoubleTap: boolean,
     isScrollUp: boolean, isScrollDown: boolean
   ): Promise<void> {
+    const options = this.state.questionOptions;
+    const total = options.length;
+
     if (isDoubleTap) {
       this.setCooldown();
       if (this.state.conversationId) {
@@ -256,14 +275,33 @@ export class App {
           this.state.conversationTitle ?? "Chat"
         );
       }
-    } else if (isScrollUp || isScrollDown) {
-      this.confirmChoice = this.confirmChoice === 0 ? 1 : 0;
-      await this.renderer.rebuild(
-        questionRebuild(this.state.questionPrompt, this.state.questionOptions, this.confirmChoice)
-      );
+    } else if (isScrollUp) {
+      if (this.confirmChoice > 0) {
+        this.confirmChoice--;
+        await this.renderer.rebuild(
+          questionRebuild(this.state.questionPrompt, options, this.confirmChoice)
+        );
+      }
+    } else if (isScrollDown) {
+      if (this.confirmChoice < total - 1) {
+        this.confirmChoice++;
+        await this.renderer.rebuild(
+          questionRebuild(this.state.questionPrompt, options, this.confirmChoice)
+        );
+      }
     } else if (isTap) {
-      const selected = this.state.questionOptions[this.confirmChoice];
-      if (selected && this.state.conversationId) {
+      const selected = options[this.confirmChoice];
+      if (!selected || !this.state.conversationId) return;
+
+      // "Reply with voice" is always the last option
+      if (this.confirmChoice === total - 1) {
+        // Transition to recording, send transcribed text as the answer
+        this.state = transitionToRecording(this.state, "capturing");
+        const title = this.state.conversationTitle ?? "Chat";
+        const chat = getFormattedChat();
+        startInlineAnimation(this.renderer, title, "listening", chat);
+        await this.capture.start();
+      } else {
         await this.client.sendText(this.state.conversationId, selected);
         this.setCooldown();
         await this.openConversation(

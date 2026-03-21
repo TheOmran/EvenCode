@@ -25,7 +25,17 @@ export interface Message {
 }
 
 export type MessageRole = "user" | "assistant" | "system";
-export type MessageType = "text" | "error" | "status";
+export type MessageType = "text" | "error" | "status" | "question";
+
+// --- Question Data (structured questions from Claude) ---
+
+export type QuestionType = "yes_no" | "choice";
+
+export interface QuestionData {
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+}
 
 // --- Jobs ---
 

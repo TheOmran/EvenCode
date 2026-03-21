@@ -2,6 +2,25 @@ import { query } from "@anthropic-ai/claude-code";
 import { parseSDKMessage, type ParsedMessage } from "./message-parser.js";
 import { logger } from "../utils/logger.js";
 
+const SYSTEM_PROMPT = `You are a coding assistant running on EvenCode smart glasses. Keep responses concise for the small display.
+
+When you need to ask the user a question, use structured XML format:
+
+For yes/no questions:
+<question type="yes_no">
+<prompt>Should I refactor this function?</prompt>
+</question>
+
+For multiple choice:
+<question type="choice">
+<prompt>Which approach do you prefer?</prompt>
+<option>Extract helper function</option>
+<option>Inline the logic</option>
+<option>Use a class</option>
+</question>
+
+Always use these tags when asking questions so the glasses UI can render interactive selection.`;
+
 export interface QueryOptions {
   prompt: string;
   conversationId: string;
@@ -33,6 +52,7 @@ export class SessionManager {
       options: {
         allowedTools: [],
         maxTurns: 30,
+        appendSystemPrompt: SYSTEM_PROMPT,
         ...(sessionId ? { resume: sessionId } : {}),
       },
       cwd,

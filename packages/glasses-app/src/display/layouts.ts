@@ -25,6 +25,7 @@ export const HINT_START = "\u2022 start \u2022\u2022 close";
 export const HINT_SESSION = "\u2022 record \u2022\u2022 back";
 export const HINT_SEND = "\u2022 stop \u2022\u2022 cancel";
 export const HINT_BACK = "          \u2022\u2022 back";
+export const HINT_QUESTION = "\u2022 select \u2022\u2022 back";
 
 const MAX_VISIBLE_ITEMS = 8;
 
@@ -118,9 +119,18 @@ export function recordingRebuild(phase: string): RebuildPageContainer {
   });
 }
 
-export function questionRebuild(prompt: string, options: string[], selectedIndex = 0): RebuildPageContainer {
+export function questionRebuild(prompt: string, options: string[], selectedIndex = 0, hint = HINT_QUESTION): RebuildPageContainer {
+  let start = 0;
+  if (options.length > MAX_VISIBLE_ITEMS) {
+    start = Math.min(
+      Math.max(0, selectedIndex - Math.floor(MAX_VISIBLE_ITEMS / 2)),
+      options.length - MAX_VISIBLE_ITEMS
+    );
+  }
+  const end = Math.min(start + MAX_VISIBLE_ITEMS, options.length);
+
   const lines: string[] = [prompt, ""];
-  for (let i = 0; i < options.length; i++) {
+  for (let i = start; i < end; i++) {
     const cursor = i === selectedIndex ? "> " : "  ";
     lines.push(cursor + options[i]);
   }
@@ -128,7 +138,7 @@ export function questionRebuild(prompt: string, options: string[], selectedIndex
     containerTotalNum: 2,
     textObject: [
       contentContainer(lines.join("\n")),
-      hintContainer(HINT_BACK),
+      hintContainer(hint),
     ],
   });
 }

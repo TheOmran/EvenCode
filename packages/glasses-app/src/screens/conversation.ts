@@ -6,8 +6,13 @@ import {
 } from "../display/layouts.js";
 import { paginateText } from "../display/pagination.js";
 import { stopInlineAnimation, startInlineAnimation, isAnimating } from "./recording.js";
-import type { Message } from "@evencode/shared";
+import type { Message, QuestionData } from "@evencode/shared";
 import type { AppState } from "./state-machine.js";
+
+export interface PendingQuestion {
+  messageId: string;
+  question: QuestionData;
+}
 
 const MAX_LINE = 46;
 let pages: string[] = [];
@@ -42,7 +47,19 @@ function formatChat(messages: Message[]): string {
     const msg = messages[i];
     const label = msg.role === "user" ? "You:" : "Claude:";
     lines.push(label);
-    lines.push(wordWrap(msg.content, MAX_LINE));
+
+    // For question messages, display the prompt text instead of raw JSON
+    let displayContent = msg.content;
+    if (msg.message_type === "question") {
+      try {
+        const parsed = JSON.parse(msg.content);
+        displayContent = parsed.question?.prompt ?? parsed.text ?? msg.content;
+      } catch {
+        // fallback to raw content
+      }
+    }
+
+    lines.push(wordWrap(displayContent, MAX_LINE));
     lines.push("");
   }
   return lines.join("\n").trimEnd();
@@ -73,8 +90,8 @@ export async function refreshMessages(
   renderer: Renderer,
   client: ApiClient,
   state: AppState
-): Promise<Message[]> {
-  if (!state.conversationId) return [];
+): Promise<{ messages: Message[]; pendingQuestion: PendingQuestion | null }> {
+  if (!state.conversationId) return { messages: [], pendingQuestion: null };
 
   const result = await client.getMessages(
     state.conversationId,
@@ -89,7 +106,7 @@ export async function refreshMessages(
   const newMessages = result.messages;
 
   // Nothing new — don't touch the screen (keeps animation visible if running)
-  if (newMessages.length === 0) return [];
+  if (newMessages.length === 0) return { messages: [], pendingQuestion: null };
 
   lastMessageTimestamp = newMessages[newMessages.length - 1].created_at;
   allMessages = [...allMessages, ...newMessages];
@@ -97,12 +114,29 @@ export async function refreshMessages(
   const lastMsg = allMessages[allMessages.length - 1];
   const title = state.conversationTitle ?? "Chat";
 
+  // Check if the latest message is a question
+  let pendingQuestion: PendingQuestion | null = null;
+  const latestNew = newMessages[newMessages.length - 1];
+  if (latestNew && latestNew.message_type === "question") {
+    try {
+      const parsed = JSON.parse(latestNew.content);
+      if (parsed.question) {
+        pendingQuestion = {
+          messageId: latestNew.id,
+          question: parsed.question as QuestionData,
+        };
+      }
+    } catch {
+      // Not valid JSON, treat as normal message
+    }
+  }
+
   // If newest message is from user, Claude hasn't responded yet —
   // show "Claude: Thinking..." with animated dots above the chat
   if (lastMsg && lastMsg.role === "user") {
     const chat = formatChat(allMessages);
     startInlineAnimation(renderer, title, "waiting", chat);
-    return newMessages;
+    return { messages: newMessages, pendingQuestion };
   }
 
   // Claude has responded — render full conversation, stop animation
@@ -118,7 +152,7 @@ export async function refreshMessages(
     conversationRebuild(title, pageText, HINT_SESSION)
   );
 
-  return newMessages;
+  return { messages: newMessages, pendingQuestion };
 }
 
 export function scrollPage(

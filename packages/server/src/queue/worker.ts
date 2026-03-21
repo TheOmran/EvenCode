@@ -112,7 +112,27 @@ async function handleClaudeQuery(
     cwd,
     onMessage: (msg) => {
       if (msg.role === "assistant" && msg.messageType === "text") {
-        repo.addMessage(conversationId, "assistant", msg.content);
+        if (msg.question) {
+          const { question } = msg;
+          // Extract clean text (without the question XML)
+          const cleanText = msg.content
+            .replace(/<question\s+type="[^"]*">[\s\S]*?<\/question>/, "")
+            .trim();
+
+          // Store reasoning text first if present
+          if (cleanText) {
+            repo.addMessage(conversationId, "assistant", cleanText);
+          }
+
+          // Store question as a separate message with JSON content
+          const questionContent = JSON.stringify({
+            text: question.prompt,
+            question: { type: question.type, prompt: question.prompt, options: question.options },
+          });
+          repo.addMessage(conversationId, "assistant", questionContent, "question");
+        } else {
+          repo.addMessage(conversationId, "assistant", msg.content);
+        }
       }
     },
   });
