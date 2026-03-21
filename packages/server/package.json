@@ -1,6 +1,17 @@
 {
   "name": "evencode",
   "version": "0.1.0",
+  "description": "AI coding assistant for Even Realities G2 smart glasses, powered by Claude Code",
+  "author": "TheOmran",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TheOmran/EvenCode"
+  },
+  "keywords": ["claude", "ai", "smart-glasses", "even-realities", "coding-assistant", "whisper", "voice"],
+  "engines": {
+    "node": ">=20"
+  },
   "private": false,
   "type": "module",
   "bin": {
