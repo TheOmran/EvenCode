@@ -5,10 +5,8 @@ import type { Conversation } from "@evencode/shared";
 
 export function buildHomeItems(conversations: Conversation[]): string[] {
   return [
-    "+ Start a new session...",
-    ...conversations.map(
-      (c) => `${c.title}${c.claude_session_id ? " *" : ""}`
-    ),
+    "+ Start a new session..",
+    ...conversations.map((c) => c.title),
   ];
 }
 

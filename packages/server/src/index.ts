@@ -65,6 +65,15 @@ program
     // Git worktree manager
     const worktreeManager = new WorktreeManager(config.repoPath, config.worktreeBase);
 
+    // Prune orphaned worktrees from previous runs
+    const activeConversations = repo.listConversations();
+    const activeWorktreePaths = new Set(
+      activeConversations
+        .map((c) => c.worktree_path)
+        .filter((p): p is string => p !== null)
+    );
+    await worktreeManager.pruneOrphans(activeWorktreePaths);
+
     // Tunnel
     const tunnel = new CloudflareTunnel();
 

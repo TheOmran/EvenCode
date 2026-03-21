@@ -1,6 +1,6 @@
 import { simpleGit, type SimpleGit } from "simple-git";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, rmSync, existsSync } from "node:fs";
+import { join, basename } from "node:path";
 import { logger } from "../utils/logger.js";
 
 export class WorktreeManager {
@@ -14,12 +14,12 @@ export class WorktreeManager {
     mkdirSync(worktreeBase, { recursive: true });
   }
 
-  async create(conversationId: string): Promise<{
+  async create(shortId: string): Promise<{
     worktreePath: string;
     branchName: string;
   }> {
-    const branchName = `glasses/${conversationId}`;
-    const worktreePath = join(this.worktreeBase, conversationId);
+    const branchName = `glasses/${shortId}`;
+    const worktreePath = join(this.worktreeBase, shortId);
 
     await this.git.raw([
       "worktree",
@@ -29,24 +29,68 @@ export class WorktreeManager {
       branchName,
     ]);
 
-    logger.info({ conversationId, worktreePath, branchName }, "Worktree created");
+    logger.info({ shortId, worktreePath, branchName }, "Worktree created");
     return { worktreePath, branchName };
   }
 
-  async remove(conversationId: string): Promise<void> {
-    const worktreePath = join(this.worktreeBase, conversationId);
-
-    await this.git.raw(["worktree", "remove", worktreePath, "--force"]);
-
-    // Clean up the branch
-    const branchName = `glasses/${conversationId}`;
+  async remove(worktreePath: string, branchName: string | null): Promise<void> {
     try {
-      await this.git.raw(["branch", "-D", branchName]);
+      await this.git.raw(["worktree", "remove", worktreePath, "--force"]);
     } catch {
-      // Branch may already be deleted
+      // If git worktree remove fails, force-delete the directory
+      if (existsSync(worktreePath)) {
+        rmSync(worktreePath, { recursive: true, force: true });
+      }
     }
 
-    logger.info({ conversationId }, "Worktree removed");
+    // Prune stale worktree references
+    await this.git.raw(["worktree", "prune"]);
+
+    // Clean up the branch
+    if (branchName) {
+      try {
+        await this.git.raw(["branch", "-D", branchName]);
+      } catch {
+        // Branch may already be deleted
+      }
+    }
+
+    logger.info({ worktreePath }, "Worktree removed");
+  }
+
+  /**
+   * Prune orphaned worktrees on startup.
+   * Removes worktree directories that aren't tracked by any active conversation.
+   */
+  async pruneOrphans(activeWorktreePaths: Set<string>): Promise<void> {
+    // Prune git's internal references to missing worktrees
+    await this.git.raw(["worktree", "prune"]);
+
+    // Remove directories in worktreeBase that aren't in the active set
+    const { readdirSync } = await import("node:fs");
+    const dirs = readdirSync(this.worktreeBase, { withFileTypes: true });
+
+    for (const entry of dirs) {
+      if (!entry.isDirectory()) continue;
+      const fullPath = join(this.worktreeBase, entry.name);
+      if (!activeWorktreePaths.has(fullPath)) {
+        try {
+          await this.git.raw(["worktree", "remove", fullPath, "--force"]);
+        } catch {
+          rmSync(fullPath, { recursive: true, force: true });
+        }
+        // Also remove the branch
+        try {
+          await this.git.raw(["branch", "-D", `glasses/${entry.name}`]);
+        } catch {
+          // ignore
+        }
+        logger.info({ path: fullPath }, "Pruned orphaned worktree");
+      }
+    }
+
+    // Final git prune
+    await this.git.raw(["worktree", "prune"]);
   }
 
   async list(): Promise<string[]> {

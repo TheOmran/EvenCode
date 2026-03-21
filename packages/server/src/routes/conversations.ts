@@ -19,7 +19,7 @@ export function conversationsRouter(
   router.post("/", async (req: Request, res: Response) => {
     try {
       const body = req.body as CreateConversationRequest;
-      const title = body.title ?? "New Conversation";
+      const title = body.title ?? "New Session";
 
       // Create worktree
       const { worktreePath, branchName } =
@@ -69,7 +69,10 @@ export function conversationsRouter(
 
       if (conversation.worktree_path) {
         try {
-          await worktreeManager.remove(conversation.id);
+          await worktreeManager.remove(
+            conversation.worktree_path,
+            conversation.branch_name
+          );
         } catch (err) {
           logger.warn({ err }, "Failed to remove worktree");
         }

@@ -6,6 +6,22 @@ export interface ParsedMessage {
   messageType: MessageType;
   sessionId?: string;
   question?: QuestionData;
+  title?: string;
+}
+
+/**
+ * Extract a conversation title from Claude's first response.
+ * Expects: <title>Short Topic Name</title>
+ */
+export function extractTitle(text: string): { title: string; cleanText: string } | null {
+  const match = text.match(/<title>([\s\S]*?)<\/title>/);
+  if (!match) return null;
+
+  const title = match[1].trim();
+  if (!title) return null;
+
+  const cleanText = text.replace(match[0], "").trim();
+  return { title, cleanText };
 }
 
 /**
@@ -69,19 +85,29 @@ export function parseSDKMessage(msg: Record<string, unknown>): ParsedMessage | n
           .join("\n");
 
         if (textBlocks) {
-          const extracted = extractQuestion(textBlocks);
-          if (extracted) {
-            return {
-              role: "assistant",
-              content: textBlocks,
-              messageType: "text",
-              question: extracted.question,
-            };
+          let processedText = textBlocks;
+          let title: string | undefined;
+          let question: QuestionData | undefined;
+
+          // Extract title tag if present
+          const titleResult = extractTitle(processedText);
+          if (titleResult) {
+            title = titleResult.title;
+            processedText = titleResult.cleanText;
           }
+
+          // Extract question tag if present
+          const questionResult = extractQuestion(processedText);
+          if (questionResult) {
+            question = questionResult.question;
+          }
+
           return {
             role: "assistant",
-            content: textBlocks,
+            content: processedText,
             messageType: "text",
+            ...(question && { question }),
+            ...(title && { title }),
           };
         }
       }

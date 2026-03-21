@@ -5,6 +5,7 @@ export enum Screen {
   RECORDING = "recording",
   QUESTION = "question",
   CONFIRM_DELETE = "confirm_delete",
+  CONFIRM_NEW = "confirm_new",
 }
 
 export interface AppState {
@@ -85,6 +86,13 @@ export function transitionToConfirmDelete(
     screen: Screen.CONFIRM_DELETE,
     deleteConversationId: conversationId,
     deleteConversationTitle: title,
+  };
+}
+
+export function transitionToConfirmNew(state: AppState): AppState {
+  return {
+    ...state,
+    screen: Screen.CONFIRM_NEW,
   };
 }
 

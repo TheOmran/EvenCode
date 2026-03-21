@@ -71,14 +71,6 @@ async function handleTranscribe(
   // Store the user message
   repo.addMessage(conversationId, "user", text);
 
-  // Auto-title: summarize first message into a short title
-  const conversation = repo.getConversation(conversationId);
-  if (conversation && conversation.title === "New Conversation") {
-    const title = text.length > 30 ? text.slice(0, 30).trim() + "..." : text;
-    repo.updateConversationTitle(conversationId, title);
-    logger.info({ conversationId, title }, "Auto-titled conversation");
-  }
-
   // Update this job as completed
   repo.updateJobStatus(jobId, "completed", 1, text);
 
@@ -112,6 +104,12 @@ async function handleClaudeQuery(
     cwd,
     onMessage: (msg) => {
       if (msg.role === "assistant" && msg.messageType === "text") {
+        // Set conversation title from Claude's <title> tag
+        if (msg.title && conversation.title === "New Session") {
+          repo.updateConversationTitle(conversationId, msg.title);
+          logger.info({ conversationId, title: msg.title }, "Claude-titled conversation");
+        }
+
         if (msg.question) {
           const { question } = msg;
           // Extract clean text (without the question XML)

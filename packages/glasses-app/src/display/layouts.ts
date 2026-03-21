@@ -5,11 +5,12 @@ import {
   TextContainerProperty,
 } from "@evenrealities/even_hub_sdk";
 
-// Container IDs (matching POC pattern)
-export const CONTAINER_CONTENT = 1;
-export const CONTAINER_HINT = 2;
+// Container IDs
+export const CONTAINER_HEADER = 1;
+export const CONTAINER_CONTENT = 2;
+export const CONTAINER_HINT = 3;
 
-// Layout dimensions (matching POC: content + right-aligned hint bar)
+// Layout dimensions
 const CONTENT_X = 8;
 const CONTENT_Y = 4;
 const CONTENT_W = 560;
@@ -18,6 +19,15 @@ const HINT_X = 438;
 const HINT_Y = 260;
 const HINT_W = 150;
 const HINT_H = 25;
+
+// Conversation header (sticky, above scroll area)
+const HEADER_H = 36;
+const CHAR_WIDTH_PX = 12;
+const HEADER_X_NUDGE = 28; // 5% of 560 ≈ 28px rightward nudge
+
+// Conversation body (below header)
+const CONV_BODY_Y = 44;
+const CONV_BODY_H = 208;
 
 // Hint text constants (large ascii dot = bullet)
 export const HINT_MENU = "  \u2022 open \u2022\u2022 end";
@@ -28,6 +38,18 @@ export const HINT_BACK = "          \u2022\u2022 back";
 export const HINT_QUESTION = "\u2022 select \u2022\u2022 back";
 
 const MAX_VISIBLE_ITEMS = 8;
+
+function emptyHeaderContainer(): TextContainerProperty {
+  return new TextContainerProperty({
+    containerID: CONTAINER_HEADER,
+    xPosition: 0,
+    yPosition: 0,
+    width: 0,
+    height: 0,
+    content: "",
+    isEventCapture: 0,
+  });
+}
 
 function contentContainer(content: string): TextContainerProperty {
   return new TextContainerProperty({
@@ -55,8 +77,9 @@ function hintContainer(hint: string): TextContainerProperty {
 
 export function authStartup(): CreateStartUpPageContainer {
   return new CreateStartUpPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
+      emptyHeaderContainer(),
       contentContainer("EvenCode\nConnecting..."),
       hintContainer(""),
     ],
@@ -65,8 +88,9 @@ export function authStartup(): CreateStartUpPageContainer {
 
 export function authRebuild(): RebuildPageContainer {
   return new RebuildPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
+      emptyHeaderContainer(),
       contentContainer("EvenCode\nConnecting..."),
       hintContainer(""),
     ],
@@ -90,20 +114,51 @@ export function homeRebuild(items: string[] = [], selectedIndex = 0, hint = HINT
   }
 
   return new RebuildPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
+      emptyHeaderContainer(),
       contentContainer(lines.join("\n")),
       hintContainer(hint),
     ],
   });
 }
 
+const NO_TITLE = new Set(["New Session", "New Conversation", "Chat", ""]);
+
+function headerContainer(title: string): TextContainerProperty {
+  const textWidth = title.length * CHAR_WIDTH_PX;
+  const containerWidth = Math.min(textWidth + 40, CONTENT_W);
+  const xPos = CONTENT_X + Math.floor((CONTENT_W - containerWidth) / 2) + HEADER_X_NUDGE;
+  return new TextContainerProperty({
+    containerID: CONTAINER_HEADER,
+    xPosition: xPos,
+    yPosition: CONTENT_Y,
+    width: containerWidth,
+    height: HEADER_H,
+    content: title,
+    isEventCapture: 0,
+  });
+}
+
+function bodyContainer(content: string): TextContainerProperty {
+  return new TextContainerProperty({
+    containerID: CONTAINER_CONTENT,
+    xPosition: CONTENT_X,
+    yPosition: CONV_BODY_Y,
+    width: CONTENT_W,
+    height: CONV_BODY_H,
+    content,
+    isEventCapture: 1,
+  });
+}
+
 export function conversationRebuild(title: string, content = "", hint = HINT_SESSION): RebuildPageContainer {
-  const header = title ? `-- ${title} --\n` : "";
+  const hasTitle = !NO_TITLE.has(title);
   return new RebuildPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
-      contentContainer(header + content),
+      hasTitle ? headerContainer(title) : emptyHeaderContainer(),
+      hasTitle ? bodyContainer(content) : contentContainer(content),
       hintContainer(hint),
     ],
   });
@@ -111,8 +166,9 @@ export function conversationRebuild(title: string, content = "", hint = HINT_SES
 
 export function recordingRebuild(phase: string): RebuildPageContainer {
   return new RebuildPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
+      emptyHeaderContainer(),
       contentContainer(phase),
       hintContainer(HINT_SEND),
     ],
@@ -135,8 +191,9 @@ export function questionRebuild(prompt: string, options: string[], selectedIndex
     lines.push(cursor + options[i]);
   }
   return new RebuildPageContainer({
-    containerTotalNum: 2,
+    containerTotalNum: 3,
     textObject: [
+      emptyHeaderContainer(),
       contentContainer(lines.join("\n")),
       hintContainer(hint),
     ],

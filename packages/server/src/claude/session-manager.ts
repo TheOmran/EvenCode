@@ -19,7 +19,11 @@ For multiple choice:
 <option>Use a class</option>
 </question>
 
-Always use these tags when asking questions so the glasses UI can render interactive selection.`;
+Always use these tags when asking questions so the glasses UI can render interactive selection.
+
+On your FIRST response in a conversation, include a short topic title (2-4 words) wrapped in a tag:
+<title>Refactor Auth Module</title>
+This title summarizes what the conversation is about. Only include it in your first response.`;
 
 export interface QueryOptions {
   prompt: string;

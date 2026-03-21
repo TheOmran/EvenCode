@@ -1,7 +1,6 @@
 import type { Renderer } from "../display/renderer.js";
 import {
   conversationRebuild,
-  CONTAINER_CONTENT,
   HINT_SEND,
   HINT_SESSION,
 } from "../display/layouts.js";
@@ -80,7 +79,8 @@ export function startInlineAnimation(
     dotFrame = (dotFrame + 1) % DOT_FRAMES.length;
     const d = DOT_FRAMES[dotFrame];
     const t = buildInlineText(status, existingChat, d);
-    renderer.updateText(CONTAINER_CONTENT, `-- ${title} --\n` + t);
+    const h = getHint(status);
+    renderer.rebuild(conversationRebuild(title, t, h));
   }, 500);
 }
 

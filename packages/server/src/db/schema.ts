@@ -15,7 +15,7 @@ export function initDatabase(dbPath: string): Database.Database {
   db.exec(`
     CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY,
-      title TEXT NOT NULL DEFAULT 'New Conversation',
+      title TEXT NOT NULL DEFAULT 'New Session',
       claude_session_id TEXT,
       worktree_path TEXT,
       branch_name TEXT,

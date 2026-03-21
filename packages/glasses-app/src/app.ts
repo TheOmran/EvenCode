@@ -12,6 +12,7 @@ import {
   transitionToConversation,
   transitionToRecording,
   transitionToConfirmDelete,
+  transitionToConfirmNew,
   transitionToQuestion,
 } from "./screens/state-machine.js";
 import { showHomeScreen, buildHomeItems } from "./screens/home.js";
@@ -104,6 +105,9 @@ export class App {
       case Screen.CONFIRM_DELETE:
         await this.handleConfirmDelete(isTap, isDoubleTap, isScrollUp, isScrollDown);
         break;
+      case Screen.CONFIRM_NEW:
+        await this.handleConfirmNew(isTap, isDoubleTap, isScrollUp, isScrollDown);
+        break;
       case Screen.QUESTION:
         await this.handleQuestion(isTap, isDoubleTap, isScrollUp, isScrollDown);
         break;
@@ -119,7 +123,7 @@ export class App {
     const total = this.conversations.length + 1;
 
     if (isDoubleTap) {
-      if (this.menuIndex === 0) return; // Can't close "+ New Conversation"
+      if (this.menuIndex === 0) return; // Can't close "+ New Session"
       const conv = this.conversations[this.menuIndex - 1];
       if (conv) {
         this.polling.stop();
@@ -137,14 +141,13 @@ export class App {
       await this.renderMenu();
     } else if (isTap) {
       if (this.menuIndex === 0) {
-        // New conversation: go straight to recording, create on send
+        // Confirm before starting new session
         this.polling.stop();
-        this.state = transitionToRecording(
-          transitionToConversation(this.state, "", "New Session"),
-          "capturing"
+        this.confirmChoice = 1; // Default to "No"
+        this.state = transitionToConfirmNew(this.state);
+        await this.renderer.rebuild(
+          questionRebuild("Start new session?", ["Yes", "No"], 1, HINT_BACK)
         );
-        startInlineAnimation(this.renderer, "New Session", "listening");
-        await this.capture.start();
       } else {
         const conv = this.conversations[this.menuIndex - 1];
         if (conv) {
@@ -218,6 +221,7 @@ export class App {
       // Lazily create conversation if needed
       let convId = this.state.conversationId;
       if (!convId) {
+        resetConversationState();
         const conv = await this.client.createConversation();
         convId = conv.id;
         this.state = transitionToConversation(this.state, conv.id, conv.title);
@@ -256,6 +260,36 @@ export class App {
       }
       this.setCooldown();
       await this.goHome();
+    }
+  }
+
+  // ── CONFIRM NEW SESSION ──────────────────────────────────
+  private async handleConfirmNew(
+    isTap: boolean, isDoubleTap: boolean,
+    isScrollUp: boolean, isScrollDown: boolean
+  ): Promise<void> {
+    if (isDoubleTap) {
+      this.setCooldown();
+      await this.goHome();
+    } else if (isScrollUp || isScrollDown) {
+      this.confirmChoice = this.confirmChoice === 0 ? 1 : 0;
+      await this.renderer.rebuild(
+        questionRebuild("Start new session?", ["Yes", "No"], this.confirmChoice, HINT_BACK)
+      );
+    } else if (isTap) {
+      if (this.confirmChoice === 0) {
+        // Yes: start recording for new conversation
+        resetConversationState();
+        this.state = transitionToRecording(
+          transitionToConversation(this.state, "", "New Session"),
+          "capturing"
+        );
+        startInlineAnimation(this.renderer, "New Session", "listening");
+        await this.capture.start();
+      } else {
+        this.setCooldown();
+        await this.goHome();
+      }
     }
   }
 
