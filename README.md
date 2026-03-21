@@ -4,6 +4,10 @@ AI-powered coding assistant for [Even Realities G2](https://www.evenrealities.co
 
 Talk to your codebase hands-free -- speak through the G2 glasses, get responses from Claude Code, scroll through results, answer interactive questions, all without touching a keyboard.
 
+<p align="center">
+  <img src="demo.png" alt="EvenCode on G2 glasses" width="400">
+</p>
+
 ## How It Works
 
 ```
