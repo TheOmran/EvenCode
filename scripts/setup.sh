@@ -102,7 +102,7 @@ else
 fi
 
 # Create data directory
-mkdir -p ~/.glasses-orchestrator
+mkdir -p ~/.evencode
 
 echo ""
 echo "=== Setup complete ==="

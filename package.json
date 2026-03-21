@@ -1,5 +1,5 @@
 {
-  "name": "glasses-orchestrator",
+  "name": "evencode",
   "private": true,
   "scripts": {
     "build": "pnpm -r build",
