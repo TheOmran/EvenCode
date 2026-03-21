@@ -1,12 +1,12 @@
-#!/usr/bin/env node
-
 import dotenv from "dotenv";
-import { resolve, dirname } from "node:path";
+import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: resolve(__dirname, "../../../.env") });
+dotenv.config({ path: resolve(process.cwd(), ".env"), quiet: true });
 import { networkInterfaces } from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createInterface } from "node:readline";
 import { Command } from "commander";
 import { loadConfig } from "./config.js";
 import { initDatabase } from "./db/schema.js";
@@ -22,26 +22,64 @@ import { logger } from "./utils/logger.js";
 import QRCode from "qrcode";
 import type { Worker } from "bullmq";
 
+const execFileAsync = promisify(execFile);
+
 const program = new Command();
 
 program
-  .name("glasses")
-  .description("Even Realities G2 Glasses Orchestrator")
+  .name("evencode")
+  .description("EvenCode - AI coding assistant for smart glasses")
   .version("0.1.0");
+
+async function isCloudflaredInstalled(): Promise<boolean> {
+  try {
+    await execFileAsync("cloudflared", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function askUser(question: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(answer.toLowerCase() !== "n");
+    });
+  });
+}
+
+function getWhisperPaths(modelName: string) {
+  const whisperNodePath = import.meta.resolve("whisper-node");
+  const whisperNodeDir = dirname(fileURLToPath(whisperNodePath));
+  const whisperCppDir = join(whisperNodeDir, "..", "lib", "whisper.cpp");
+  const whisperModelDir = join(whisperCppDir, "models");
+  const whisperModelPath = join(whisperModelDir, `ggml-${modelName}.bin`);
+  return { whisperCppDir, whisperModelDir, whisperModelPath };
+}
 
 program
   .command("start")
-  .description("Start the glasses orchestrator server")
-  .option("-w, --workspace <path>", "Override REPO_PATH")
-  .option("--no-tunnel", "Skip Cloudflare tunnel")
-  .action(async (opts: { workspace?: string; tunnel: boolean }) => {
+  .description("Start the EvenCode server")
+  .option("-w, --workspace <path>", "Override working directory")
+  .action(async (opts: { workspace?: string }) => {
     // Set workspace override before loading config
     if (opts.workspace) {
       process.env.REPO_PATH = opts.workspace;
     }
 
     const config = loadConfig();
-    logger.info({ port: config.port, repo: config.repoPath }, "Starting server");
+    console.log(`Starting EvenCode on port ${config.port}`);
+    console.log(`Workspace: ${config.repoPath}`);
+
+    // Verify workspace is a git repo
+    const { existsSync } = await import("node:fs");
+    const gitDir = resolve(config.repoPath, ".git");
+    if (!existsSync(gitDir)) {
+      console.error(`Error: ${config.repoPath} is not a git repository`);
+      process.exit(1);
+    }
 
     // Init DB
     const db = initDatabase(config.dbPath);
@@ -66,13 +104,17 @@ program
     const worktreeManager = new WorktreeManager(config.repoPath, config.worktreeBase);
 
     // Prune orphaned worktrees from previous runs
-    const activeConversations = repo.listConversations();
-    const activeWorktreePaths = new Set(
-      activeConversations
-        .map((c) => c.worktree_path)
-        .filter((p): p is string => p !== null)
-    );
-    await worktreeManager.pruneOrphans(activeWorktreePaths);
+    try {
+      const activeConversations = repo.listConversations();
+      const activeWorktreePaths = new Set(
+        activeConversations
+          .map((c) => c.worktree_path)
+          .filter((p): p is string => p !== null)
+      );
+      await worktreeManager.pruneOrphans(activeWorktreePaths);
+    } catch (err) {
+      logger.warn({ err }, "Failed to prune worktrees, continuing");
+    }
 
     // Tunnel
     const tunnel = new CloudflareTunnel();
@@ -87,17 +129,24 @@ program
     });
 
     const server = app.listen(config.port, config.host, () => {
-      logger.info(
+      logger.debug(
         { port: config.port, host: config.host },
-        "Express server listening"
+        "EvenCode server listening"
       );
     });
 
-    // Get local network IP for dev
+    // Get local network IP
     const localUrl = `http://${getLocalIP()}:${config.port}`;
 
-    // Start tunnel or use local IP
-    if (opts.tunnel) {
+    // Auto-detect cloudflared and prompt
+    const hasCloudflared = await isCloudflaredInstalled();
+    let useTunnel = false;
+
+    if (hasCloudflared) {
+      useTunnel = await askUser("Cloudflare tunnel available. Use tunnel for public URL? (Y/n) ");
+    }
+
+    if (useTunnel) {
       try {
         const tunnelUrl = await tunnel.start(config.port);
         const connectUrl = `${tunnelUrl}?token=${config.authToken}`;
@@ -107,15 +156,18 @@ program
         console.log(`Tunnel URL: ${tunnelUrl}`);
         console.log(`Auth token: ${config.authToken}\n`);
       } catch (err) {
-        logger.warn({ err }, "Tunnel failed to start, continuing without it");
+        logger.warn({ err }, "Tunnel failed to start, falling back to local URL");
+        const connectUrl = `${localUrl}?token=${config.authToken}`;
+        const qrText = await QRCode.toString(connectUrl, { type: "terminal", small: true });
+        console.log("\n" + qrText);
+        console.log(`Local URL: ${localUrl}`);
+        console.log(`Auth token: ${config.authToken}\n`);
       }
     } else {
       const connectUrl = `${localUrl}?token=${config.authToken}`;
-
       const qrText = await QRCode.toString(connectUrl, { type: "terminal", small: true });
       console.log("\n" + qrText);
       console.log(`Local URL: ${localUrl}`);
-      console.log(`Connect URL: ${connectUrl}`);
       console.log(`Auth token: ${config.authToken}\n`);
     }
 
@@ -148,32 +200,64 @@ program
       `  Node.js: v${nodeVersion} ${major >= 20 ? "(ok)" : "(NEED >= 20)"}`
     );
 
-    // Check Redis
+    // Check Redis (use a standalone connection to avoid logger noise)
     try {
-      const redis = getRedisConnection("redis://127.0.0.1:6379");
-      await redis.ping();
+      const { Redis } = await import("ioredis");
+      const testRedis = new Redis("redis://127.0.0.1:6379", {
+        lazyConnect: true,
+        connectTimeout: 3000,
+      });
+      await testRedis.connect();
+      await testRedis.ping();
       console.log("  Redis: connected (ok)");
-      await redis.quit();
+      await testRedis.quit();
     } catch {
       console.log("  Redis: NOT RUNNING (install and start redis)");
     }
 
     // Check cloudflared
-    const { execFile } = await import("node:child_process");
-    const { promisify } = await import("node:util");
-    const execFileAsync = promisify(execFile);
-    try {
-      await execFileAsync("cloudflared", ["--version"]);
+    if (await isCloudflaredInstalled()) {
       console.log("  cloudflared: installed (ok)");
-    } catch {
-      console.log("  cloudflared: NOT FOUND (brew install cloudflared)");
+    } else {
+      console.log("  cloudflared: NOT FOUND (optional - brew install cloudflared)");
     }
 
-    // Generate token
-    const { generateToken } = await import("./utils/token.js");
-    const token = generateToken();
-    console.log(`\n  Generated auth token: ${token}`);
-    console.log("  Add to .env as AUTH_TOKEN=<token>\n");
+    // Check/download whisper model
+    const config = loadConfig();
+    const { whisperModelDir, whisperModelPath } = getWhisperPaths(config.whisperModelName);
+    try {
+      const { existsSync, statSync, unlinkSync } = await import("node:fs");
+      // Remove corrupt/empty model files
+      if (existsSync(whisperModelPath)) {
+        const size = statSync(whisperModelPath).size;
+        if (size === 0) {
+          unlinkSync(whisperModelPath);
+        }
+      }
+      if (existsSync(whisperModelPath)) {
+        console.log(`  Whisper model (${config.whisperModelName}): installed (ok)`);
+      } else {
+        const modelUrl = `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${config.whisperModelName}.bin`;
+        console.log(`  Whisper model (${config.whisperModelName}): downloading...`);
+        await execFileAsync("curl", [
+          "-L", "--progress-bar",
+          "-o", whisperModelPath,
+          modelUrl,
+        ], { timeout: 300000 });
+        // Verify download
+        const downloadedSize = statSync(whisperModelPath).size;
+        if (downloadedSize < 1000) {
+          unlinkSync(whisperModelPath);
+          throw new Error("Downloaded file too small, likely failed");
+        }
+        console.log(`  Whisper model (${config.whisperModelName}): downloaded (ok)`);
+      }
+    } catch (err) {
+      console.log(`  Whisper model: FAILED to download. Manually run:
+    curl -L -o ${whisperModelPath} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${config.whisperModelName}.bin`);
+    }
+
+    console.log();
   });
 
 program

@@ -27,7 +27,7 @@ export function conversationsRouter(
 
       const conversation = repo.createConversation(title, worktreePath, branchName);
 
-      logger.info({ id: conversation.id, title }, "Conversation created");
+      logger.debug({ id: conversation.id, title }, "Conversation created");
 
       const response: CreateConversationResponse = { conversation };
       res.status(201).json(response);

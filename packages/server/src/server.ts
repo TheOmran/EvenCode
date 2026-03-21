@@ -28,7 +28,7 @@ export function createApp(deps: ServerDeps): express.Express {
 
   app.use(cors());
 
-  const glassesAppDist = resolve(__dirname, "../../glasses-app/dist");
+  const glassesAppDist = resolve(__dirname, "../glasses-app-dist");
   const indexHtmlPath = resolve(glassesAppDist, "index.html");
   let indexHtml = "";
   if (existsSync(indexHtmlPath)) {

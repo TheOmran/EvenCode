@@ -44,7 +44,7 @@ export function createWorker(
   });
 
   worker.on("completed", (job) => {
-    logger.info({ jobId: job.id }, "Job completed");
+    logger.debug({ jobId: job.id }, "Job completed");
   });
 
   return worker;
@@ -107,7 +107,7 @@ async function handleClaudeQuery(
         // Set conversation title from Claude's <title> tag
         if (msg.title && conversation.title === "New Session") {
           repo.updateConversationTitle(conversationId, msg.title);
-          logger.info({ conversationId, title: msg.title }, "Claude-titled conversation");
+          logger.debug({ conversationId, title: msg.title }, "Claude-titled conversation");
         }
 
         if (msg.question) {

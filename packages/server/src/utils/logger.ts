@@ -1,9 +1,9 @@
 import pino from "pino";
 
 export const logger = pino({
-  transport:
-    process.env.NODE_ENV !== "production"
-      ? { target: "pino/file", options: { destination: 1 } }
-      : undefined,
-  level: process.env.LOG_LEVEL ?? "info",
+  transport: {
+    target: "pino/file",
+    options: { destination: 2 }, // stderr, keeps stdout clean for CLI output
+  },
+  level: process.env.LOG_LEVEL ?? "warn",
 });

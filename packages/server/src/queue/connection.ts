@@ -14,7 +14,7 @@ export function getRedisConnection(redisUrl: string): Redis {
     });
 
     connection.on("connect", () => {
-      logger.info("Redis connected");
+      logger.debug("Redis connected");
     });
   }
   return connection;

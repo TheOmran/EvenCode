@@ -48,7 +48,7 @@ export async function enqueueTranscribe(
       backoff: { type: "fixed", delay: 1000 },
     }
   );
-  logger.info({ jobId, conversationId }, "Enqueued transcribe job");
+  logger.debug({ jobId, conversationId }, "Enqueued transcribe job");
 }
 
 export async function enqueueClaudeQuery(
@@ -70,7 +70,7 @@ export async function enqueueClaudeQuery(
       backoff: { type: "exponential", delay: 5000 },
     }
   );
-  logger.info({ jobId, conversationId }, "Enqueued claude_query job");
+  logger.debug({ jobId, conversationId }, "Enqueued claude_query job");
 }
 
 export async function closeQueue(): Promise<void> {

@@ -53,6 +53,6 @@ export function initDatabase(dbPath: string): Database.Database {
       ON jobs(conversation_id, status);
   `);
 
-  logger.info({ dbPath }, "Database initialized");
+  logger.debug({ dbPath }, "Database initialized");
   return db;
 }

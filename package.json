@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "pnpm -r build",
+    "build:cli": "pnpm --filter @evencode/glasses-app build && pnpm --filter evencode build:cli",
     "dev:server": "pnpm --filter @evencode/server dev",
     "dev:app": "pnpm --filter @evencode/glasses-app dev"
   },

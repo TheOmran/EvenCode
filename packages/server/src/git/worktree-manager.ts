@@ -29,7 +29,7 @@ export class WorktreeManager {
       branchName,
     ]);
 
-    logger.info({ shortId, worktreePath, branchName }, "Worktree created");
+    logger.debug({ shortId, worktreePath, branchName }, "Worktree created");
     return { worktreePath, branchName };
   }
 
@@ -55,7 +55,7 @@ export class WorktreeManager {
       }
     }
 
-    logger.info({ worktreePath }, "Worktree removed");
+    logger.debug({ worktreePath }, "Worktree removed");
   }
 
   /**
@@ -85,7 +85,7 @@ export class WorktreeManager {
         } catch {
           // ignore
         }
-        logger.info({ path: fullPath }, "Pruned orphaned worktree");
+        logger.debug({ path: fullPath }, "Pruned orphaned worktree");
       }
     }
 

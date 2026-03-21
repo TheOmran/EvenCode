@@ -42,7 +42,7 @@ export class SessionManager {
   async executeQuery(options: QueryOptions): Promise<QueryResult> {
     const { prompt, conversationId, sessionId, cwd, onMessage } = options;
 
-    logger.info(
+    logger.debug(
       { conversationId, hasSession: !!sessionId },
       "Executing Claude query"
     );
@@ -76,7 +76,7 @@ export class SessionManager {
       }
     }
 
-    logger.info(
+    logger.debug(
       { conversationId, messageCount: messages.length, sessionId: resolvedSessionId },
       "Claude query complete"
     );

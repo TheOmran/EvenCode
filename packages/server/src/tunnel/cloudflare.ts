@@ -35,7 +35,7 @@ export class CloudflareTunnel {
         if (match) {
           clearTimeout(timeout);
           this._url = match[0];
-          logger.info({ url: this._url }, "Cloudflare tunnel ready");
+          logger.debug({ url: this._url }, "Cloudflare tunnel ready");
           resolve(this._url);
         }
       };

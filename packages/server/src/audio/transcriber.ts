@@ -1,54 +1,70 @@
-import { writeFileSync, unlinkSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { writeFileSync, unlinkSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { v4 as uuid } from "uuid";
 import { encodeWav } from "./wav-encoder.js";
 import { logger } from "../utils/logger.js";
 
-type WhisperFn = (
-  path: string,
-  options: Record<string, unknown>
-) => Promise<Array<{ speech: string }>>;
+const execFileAsync = promisify(execFile);
 
-let whisper: WhisperFn | undefined;
+function getWhisperCppDir(): string {
+  const whisperNodePath = import.meta.resolve("whisper-node");
+  const whisperNodeDir = dirname(fileURLToPath(whisperNodePath));
+  return join(whisperNodeDir, "..", "lib", "whisper.cpp");
+}
 
-async function loadWhisper(): Promise<WhisperFn> {
-  if (!whisper) {
-    const mod = await import("whisper-node") as Record<string, unknown>;
-    whisper = ((mod as Record<string, unknown>).whisper ?? mod.default) as WhisperFn;
-  }
-  return whisper;
+function getAbsoluteModelPath(modelName: string): string {
+  return join(getWhisperCppDir(), "models", `ggml-${modelName}.bin`);
 }
 
 export class Transcriber {
+  private absoluteModelPath: string;
+  private whisperMainPath: string;
+
   constructor(
     private modelName: string,
     private tmpDir: string
   ) {
     mkdirSync(tmpDir, { recursive: true });
+    this.absoluteModelPath = getAbsoluteModelPath(modelName);
+    this.whisperMainPath = join(getWhisperCppDir(), "main");
   }
 
   async transcribe(pcmBuffer: Buffer): Promise<string> {
+    if (!existsSync(this.absoluteModelPath)) {
+      throw new Error(
+        `Whisper model '${this.modelName}' not found at ${this.absoluteModelPath}. Run 'evencode setup' to download it.`
+      );
+    }
+
     const wavBuffer = encodeWav(pcmBuffer);
     const tmpPath = join(this.tmpDir, `${uuid()}.wav`);
 
     try {
       writeFileSync(tmpPath, wavBuffer);
 
-      const whisperFn = await loadWhisper();
-      const result = await whisperFn(tmpPath, {
-        modelName: this.modelName,
-        whisperOptions: {
-          language: "en",
-          word_timestamps: false,
-        },
+      // Call whisper.cpp main binary directly, bypassing whisper-node's buggy parser
+      const { stdout } = await execFileAsync(this.whisperMainPath, [
+        "-m", this.absoluteModelPath,
+        "-f", tmpPath,
+        "-l", "en",
+        "--no-timestamps",
+      ], {
+        cwd: getWhisperCppDir(),
+        timeout: 30000,
       });
 
-      const text = result
-        .map((segment) => segment.speech.trim())
+      // --no-timestamps outputs plain text, one line per segment
+      const text = stdout
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
         .join(" ")
         .trim();
 
-      logger.info({ textLength: text.length }, "Transcription complete");
+      logger.debug({ textLength: text.length }, "Transcription complete");
       return text;
     } finally {
       try {
